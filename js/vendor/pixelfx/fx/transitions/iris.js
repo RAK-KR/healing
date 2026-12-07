@@ -1,7 +1,7 @@
 // The motes drifting in the light and the glints follow Sprite Fusion's open-source holy-light and sparkle
 // (https://www.spritefusion.com/pixel-art-vfx/sparkle), MIT License, Copyright (c) 2026 Hugo Duprez.
 import { Particles, Lights, P, Rng, fit, hex, clamp, smooth, ease, TAU, WHITE } from "../../core/index.js";
-import { W, H, screenMeta, clipTo, glint, rect } from "./_lib.js";
+import { W, H, screenMeta, clipTo, glint, rect } from "./shared.js";
 
 export const meta = screenMeta({
   name: "Iris",

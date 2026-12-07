@@ -83,4 +83,13 @@ async function boot() {
   document.addEventListener("visibilitychange", () => document.hidden && game.save());
   window.addEventListener("pagehide", () => game.save());
 }
-boot();
+boot().catch((e) => {
+  // 시작하다 막히면 '불러오는 중'에 멈추지 않고 무엇이 문제인지 보여 줌
+  const el = document.getElementById("loading");
+  if (el) el.textContent = "불러오기에 실패했어요: " + (e && e.message ? e.message : e);
+  console.error(e);
+});
+window.addEventListener("error", (e) => {
+  const el = document.getElementById("loading");
+  if (el) el.textContent = "불러오기에 실패했어요: " + e.message;
+});

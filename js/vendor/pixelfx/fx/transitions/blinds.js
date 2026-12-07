@@ -1,7 +1,7 @@
 // The dust drifting in the light and the light squeezing through follow Sprite Fusion's open-source holy light
 // (https://www.spritefusion.com/pixel-art-vfx/holy-light), MIT License, Copyright (c) 2026 Hugo Duprez.
 import { Particles, P, Rng, fit, hex, clamp, ease, WHITE } from "../../core/index.js";
-import { W, H, screenMeta, clipTo, glint, rect } from "./_lib.js";
+import { W, H, screenMeta, clipTo, glint, rect } from "./shared.js";
 
 export const meta = screenMeta({
   name: "Blinds",
