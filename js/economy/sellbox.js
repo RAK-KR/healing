@@ -1,6 +1,6 @@
 // 판매함: 가방에서 팔 물건을 골라 넣으면 다음 날 아침에 코인이 들어옵니다. 상인은 없습니다.
 import { W, H, fillRect } from "../core/screen.js";
-import { MINERAL_BY_ID } from "../../data/minerals.js";
+import { BY_ID as MINERAL_BY_ID } from "../../data/catalog.js";
 import { box, text, UI, ListMenu, coinIcon } from "../ui/widgets.js";
 import { ItemGrid, itemInfo } from "../ui/bag.js";
 import { Dialog } from "../ui/dialog.js";
@@ -19,7 +19,7 @@ export class SellScene {
   constructor(game) {
     this.modal = true;
     this.marks = [];
-    this.grid = new ItemGrid(game.state.bag, 14, 38, { marks: this.marks });
+    this.grid = new ItemGrid(game.state.bag, 14, 38, { marks: this.marks, size: game.bagSize() });
     this.focus = "grid";
     this.menu = new ListMenu([{ label: "넣기" }, { label: "중복품 고르기" }, { label: "닫기" }], {
       x: 160, y: 118, w: 100, cancelable: true,

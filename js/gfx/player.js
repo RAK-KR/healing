@@ -162,3 +162,39 @@ export const PICK_FRAMES = PICK.map((rows) => {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (TOOLPAL[rows[y][x]] != null) s.data[y * w + x] = TOOLPAL[rows[y][x]];
   return s;
 });
+
+// 삽 (화석 자국 파기)
+const SHOVEL = [
+  [
+    "....oo..",
+    "....wo..",
+    "....wo..",
+    "....wo..",
+    "...oGGo.",
+    "...oGGo.",
+    "....oo..",
+  ],
+  [
+    "........",
+    "......oo",
+    ".....owo",
+    "....owo.",
+    "..oGGo..",
+    ".oGGGo..",
+    "..ooo...",
+  ],
+  [
+    "........",
+    "........",
+    "........",
+    "oowwwwoo",
+    "......oG",
+    "......GG",
+    ".......o",
+  ],
+];
+export const SHOVEL_FRAMES = SHOVEL.map((rows) => {
+  const h = rows.length, w = rows[0].length, s = makeSprite(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (TOOLPAL[rows[y][x]] != null) s.data[y * w + x] = TOOLPAL[rows[y][x]];
+  return s;
+});

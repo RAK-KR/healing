@@ -19,7 +19,30 @@ export function newState() {
     lastRockDay: 0,
     flags: {},
     settings: { sound: true },
+    tools: { pick: 1, brush: 1 },
+    claimed: {},
+    bagSize: 18,
+    storage: [],
+    debt: 0,
+    built: {},
+    pendingBuild: null,
+    marks: { day: 0, list: [] },
+    strata: {},
   };
+}
+
+/** 예전 저장에 없는 칸을 채움 (시험판 1 → 2) */
+export function migrate(st) {
+  const d = newState();
+  for (const k of Object.keys(d)) if (st[k] === undefined) st[k] = d[k];
+  for (const it of st.bag.concat(st.sell, st.storage)) {
+    if (it.t === "rough" && (it.size === true || it.size === false)) it.size = it.size ? "L" : "S";
+  }
+  for (const i in st.rocks) {
+    const r = st.rocks[i];
+    if (r.hp == null) r.hp = undefined;
+  }
+  return st;
 }
 
 export function load() {

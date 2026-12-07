@@ -3,7 +3,6 @@ import { fillRect, W, H } from "../core/screen.js";
 import { box, text, UI, coinIcon, textWidth } from "./widgets.js";
 import { clockOf, phaseName, seasonOf, WEATHERS } from "../core/time.js";
 import { C } from "../gfx/sprite.js";
-import { BAG_SIZE } from "./bag.js";
 
 const SUN = C("#e3b35a"), CLOUD = C("#c8c4bc"), CLOUD_D = C("#8e877d"), DROP = C("#7cb4e0");
 
@@ -34,13 +33,16 @@ export function drawHud(frame, game) {
   text(frame, `${clockOf(st.sec).text} ${phaseName(st.sec)}`, 9, 18, UI.dim, { font: "small" });
   weatherIcon(frame, game.weather, 80, 17, phaseName(st.sec) === "밤");
   // 오른쪽 위
-  box(frame, W - 77, 3, 74, 30, 0.86);
+  const debt = st.debt > 0;
+  box(frame, W - 77, 3, 74, debt ? 42 : 30, 0.86);
   coinIcon(frame, W - 70, 8);
   text(frame, `${game.coinShown}`, W - 61, 5, UI.gold, { font: "small" });
-  text(frame, `가방 ${st.bag.length}/${BAG_SIZE}`, W - 70, 18, st.bag.length >= BAG_SIZE ? UI.warn : UI.dim, { font: "small" });
+  const bs = game.bagSize();
+  text(frame, `가방 ${st.bag.length}/${bs}`, W - 70, 18, st.bag.length >= bs ? UI.warn : UI.dim, { font: "small" });
+  if (debt) text(frame, `빚 ${st.debt}`, W - 70, 30, UI.warn, { font: "small" });
 
   // 알림
-  let y = 38;
+  let y = 48;
   for (const t of game.toasts) {
     const a = Math.min(1, t.life / 0.4, (t.max - t.life) / 0.2 + 0.3);
     const w = Math.min(W - 20, textWidth(t.msg, "small") + 16);

@@ -1,12 +1,13 @@
 // 지도 그리기: 바닥 → 그림자 → 물건과 플레이어(아래쪽이 앞) → 밤 불빛.
 import { blit } from "../core/screen.js";
 import * as props from "../gfx/props.js";
-import { PLAYER, PICK_FRAMES } from "../gfx/player.js";
+import { PLAYER, PICK_FRAMES, SHOVEL_FRAMES } from "../gfx/player.js";
 import { itemSprite } from "../gfx/items/minerals.js";
 import { drawText } from "../core/text.js";
 import { C } from "../gfx/sprite.js";
 import { T } from "../gfx/tileart.js";
-import { MINERALS } from "../../data/minerals.js";
+import { BY_ID, HALLS, SKELETONS, FOSSILS } from "../../data/catalog.js";
+import { fossilSprite } from "../gfx/items/fossils.js";
 
 const SIGN = C("#e8dcc4"), SIGN_SH = C("#1d2a36");
 
@@ -18,9 +19,12 @@ export function drawWorld(frame, p, game) {
 
   if (!world.outdoor) drawInteriorWalls(frame, p, game, cx, cy);
 
+  // 바닥에 붙은 것(화석 자국)은 먼저
+  for (const o of world.objects) if (o.flat && !o.hidden) blit(frame, o.spr, o.x + o.dx - cx, o.y + o.dy - cy);
   // 물건 정렬 (발밑 y가 큰 것이 앞)
   const list = [];
   for (const o of world.objects) {
+    if (o.flat || o.hidden) continue;
     const spr = spriteOf(o, game);
     if (!spr) continue;
     const sx = o.x + o.dx - cx, sy = o.y + o.dy - cy;
@@ -52,6 +56,7 @@ export function drawWorld(frame, p, game) {
     blit(frame, it.spr, o.x + o.dx - cx, yy);
     if (o.kind === "museum") drawText(frame, o.sign, o.x - cx, o.y - 42 - cy, SIGN, { font: "small", align: "center", shadow: SIGN_SH });
     if (o.kind === "case") drawCaseItem(frame, o, game, cx, cy);
+    if (o.kind === "stand") drawSkeleton(frame, o, game, cx, cy);
     if (o.kind === "rock" && state.rocks[o.idx] && state.rocks[o.idx].fresh) {
       // 결이 있는 바위 위에 가끔 반짝임
       const ph = (t * 0.9 + o.idx * 0.37) % 3;
@@ -74,23 +79,39 @@ function spriteOf(o, game) {
   if (o.spr) return o.spr;
   if (o.kind === "rock") {
     const r = game.state.rocks[o.idx];
-    return r && r.fresh ? props.boulder(o.idx) : props.rubble(o.idx);
+    return r && r.fresh ? props.boulder(o.idx, !!r.hard) : props.rubble(o.idx);
   }
-  if (o.kind === "case") {
-    const m = MINERALS[o.slot];
-    return props.caseSprite(!!(m && game.state.donated[m.id]));
-  }
+  if (o.kind === "case") return props.caseSprite(!!(o.cid && game.state.donated[o.cid]));
+  if (o.kind === "strata") return props.strataWall(o.idx, game.state.strata[o.idx] === game.state.day);
+  if (o.kind === "stand") return props.standSprite(skeletonDone(o.sk, game.state));
   return null;
 }
 
+export function skeletonDone(sk, st) {
+  return SKELETONS.find((s) => s.id === sk).parts.every((pt) => st.donated[`${sk}_${pt}`]);
+}
+
 function drawCaseItem(frame, o, game, cx, cy) {
-  const m = MINERALS[o.slot];
-  if (!m) return;
-  const d = game.state.donated[m.id];
+  if (!o.cid) return;
+  const d = game.state.donated[o.cid];
   if (!d) return;
-  const spr = itemSprite({ t: "min", m: m.id, stars: d.stars }, 16);
-  const bob = Math.round(Math.sin(game.t * 1.5 + o.slot) * 0.6);
+  const spr = itemSprite({ t: "min", m: o.cid, stars: d.stars }, 16);
+  const bob = Math.round(Math.sin(game.t * 1.5 + o.x * 0.1) * 0.6);
   blit(frame, spr, o.x - 8 - cx, o.y - 28 - cy + bob);
+}
+
+// 큰 뼈대: 받침대 위에 조각 자리. 기증한 조각은 뼈로, 아직 없는 조각은 흐린 그림자로.
+const LAYOUT = {
+  horn: { tail: [-30, -40], body: [-14, -44], head: [6, -46] },
+  mammoth: { legs: [-14, -38], body: [-16, -52], head: [4, -56] },
+  wing: { wing: [-34, -54], body: [-16, -44], head: [4, -50] },
+};
+function drawSkeleton(frame, o, game, cx, cy) {
+  const sk = SKELETONS.find((s) => s.id === o.sk), L = LAYOUT[o.sk];
+  for (const pt of sk.parts) {
+    const id = `${o.sk}_${pt}`, [dx, dy] = L[pt], have = !!game.state.donated[id];
+    blit(frame, fossilSprite(id, 48), o.x + dx - cx, o.y + dy - cy + 14, have ? 1 : 0.16);
+  }
 }
 
 function drawPlayer(frame, game, cx, cy) {
@@ -107,7 +128,7 @@ function drawPlayer(frame, game, cx, cy) {
   if (pl.swing > 0) {
     const k = pl.swing;
     const fi = k > 0.66 ? 0 : k > 0.33 ? 1 : 2;
-    const tool = PICK_FRAMES[fi];
+    const tool = (pl.tool === "shovel" ? SHOVEL_FRAMES : PICK_FRAMES)[fi];
     const tx = pl.dir === "left" ? x - 4 : pl.dir === "right" ? x + 12 : x + 10, ty = y + 8 + fi * 2;
     if (pl.dir === "up") blit(frame, tool, tx - 6, ty - 6, 1, false);
     blit(frame, spr, x, y, 1, flip);
@@ -119,16 +140,15 @@ function drawPlayer(frame, game, cx, cy) {
 
 function drawInteriorWalls(frame, p, game, cx, cy) {
   const w = game.world;
-  // 벽 액자
   for (const [x, y, s] of w.wallArt) blit(frame, props.frameArt(s), x - cx, y + 18 - cy);
-  // 광물관 현판 (가운데 위)
-  const done = MINERALS.filter((m) => game.state.donated[m.id]).length;
-  const hx = 12 * T + 8 - cx, hy = 1 * T + 1 - cy;
-  const s = `광물관 ${done}/${MINERALS.length}`;
-  blit(frame, props.plaqueSprite(), hx - 30, hy - 1);
-  drawText(frame, s, hx, hy + 1, C("#efe6d4"), { font: "small", align: "center", shadow: C("#2b2024") });
-  // 창문 두 개
-  for (const wx of [6 * T + 8, 8 * T + 8]) blit(frame, props.wallWindow(), wx - cx, 1 * T + 1 - cy);
+  for (const [wx] of w.windows) blit(frame, props.wallWindow(), wx - cx, 1 * T + 1 - cy);
+  // 전시관 현판: 이름과 채운 개수
+  for (const pl of w.plaques) {
+    const list = HALLS[pl.hall].list, done = list.filter((m) => game.state.donated[m.id]).length;
+    const hx = pl.x - cx, hy = 1 * T + 1 - cy;
+    blit(frame, props.plaqueSprite(), hx - 30, hy - 1);
+    drawText(frame, `${HALLS[pl.hall].name} ${done}/${list.length}`, hx, hy + 1, C("#efe6d4"), { font: "small", align: "center", shadow: C("#2b2024") });
+  }
 }
 
 /** 밤 불빛 (색 곱하기 다음에 빛 버퍼에 더함). */

@@ -3,7 +3,7 @@ import { createFx } from "../vendor/pixelfx/core/index.js";
 import * as burst from "../vendor/pixelfx/fx/pickups/collect-burst.js";
 import { blit, W, H } from "../core/screen.js";
 import { itemSprite } from "../gfx/items/minerals.js";
-import { MINERAL_BY_ID, RARITY } from "../../data/minerals.js";
+import { BY_ID as MINERAL_BY_ID, RARITY } from "../../data/catalog.js";
 import { box, text, UI, stars, wrap, textWidth } from "../ui/widgets.js";
 import { sfx } from "../core/audio.js";
 

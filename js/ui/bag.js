@@ -1,7 +1,7 @@
 // 가방: 6×3칸. 칸을 고르면 오른쪽에 이름·등급·값·박물관에 있는지.
 import { blit, W, H, fillRect } from "../core/screen.js";
 import { itemSprite } from "../gfx/items/minerals.js";
-import { MINERAL_BY_ID, RARITY } from "../../data/minerals.js";
+import { BY_ID as MINERAL_BY_ID, RARITY } from "../../data/catalog.js";
 import { box, text, UI, stars, coinIcon, textWidth } from "./widgets.js";
 import { sfx } from "../core/audio.js";
 
@@ -10,8 +10,9 @@ const COLS = 6, CELL = 22;
 
 export function itemName(it) {
   const m = MINERAL_BY_ID[it.m];
-  if (it.t === "rough") return it.size === "L" ? "큰 원석" : "작은 원석";
+  if (it.t === "rough") return it.size === "L" ? "큰 원석" : it.size === "M" ? "보통 원석" : "작은 원석";
   if (it.t === "raw") return m.name + " 원석";
+  if (it.t === "frough") return "화석 덩어리";
   return m.name;
 }
 
@@ -78,8 +79,8 @@ export function itemInfo(frame, game, it, x, y, w) {
   y += 50;
   text(frame, itemName(it), x, y, UI.text);
   y += 15;
-  if (it.t === "rough") {
-    text(frame, "감정대에서 감정하면", x, y, UI.dim, { font: "small" });
+  if (it.t === "rough" || it.t === "frough") {
+    text(frame, it.t === "rough" ? "감정대에서 감정하면" : "감정대에서 흙을 털면", x, y, UI.dim, { font: "small" });
     text(frame, "정체를 알 수 있어요", x, y + 11, UI.dim, { font: "small" });
     return;
   }
@@ -89,14 +90,14 @@ export function itemInfo(frame, game, it, x, y, w) {
   coinIcon(frame, x, y + 3);
   text(frame, `${game.priceOf(it)}`, x + 9, y, UI.gold, { font: "small" });
   y += 12;
-  const where = it.t === "raw" ? "연마대에서 깎기" : game.state.donated[m.id] ? "박물관에 있음" : "아직 박물관에 없음";
+  const where = it.t === "raw" ? "연마대에서 깎기" : game.state.donated[m.id] ? "박물관에 있음" : m.hall === "fossil" && !game.state.built.fossil ? "화석관을 지으면 기증" : "아직 박물관에 없음";
   text(frame, where, x, y, game.state.donated[m.id] || it.t === "raw" ? UI.dim : UI.ok, { font: "small" });
 }
 
 export class BagScene {
   constructor(game) {
     this.modal = true;
-    this.grid = new ItemGrid(game.state.bag, 14, 38);
+    this.grid = new ItemGrid(game.state.bag, 14, 38, { size: game.bagSize() });
   }
   update(game, dt, input) {
     this.grid.update(input);
@@ -109,7 +110,7 @@ export class BagScene {
     game.screen.dim(0.45);
     box(frame, 6, 8, W - 12, H - 16);
     text(frame, "가방", 16, 14, UI.gold);
-    text(frame, `${game.state.bag.length}/${BAG_SIZE}`, 14 + COLS * CELL, 16, UI.dim, { font: "small", align: "right" });
+    text(frame, `${game.state.bag.length}/${game.bagSize()}`, 14 + COLS * CELL, 16, UI.dim, { font: "small", align: "right" });
     this.grid.draw(frame, game.t);
     itemInfo(frame, game, game.state.bag[this.grid.sel], 160, 20, 140);
     text(frame, "Tab·X 닫기", W - 14, H - 20, UI.dim, { font: "small", align: "right" });

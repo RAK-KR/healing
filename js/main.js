@@ -46,7 +46,7 @@ class Title {
     text(frame, "힐링", W / 2, 44, UI.text, { align: "center", scale: 4, shadow: UI.shadow });
     text(frame, "HEALING", W / 2, 100, UI.gold, { align: "center", font: "small" });
     if (Math.floor(this.t * 2) % 2 === 0) text(frame, game.fresh ? "Z 또는 화면을 눌러 시작" : "Z 또는 화면을 눌러 이어하기", W / 2, 132, UI.text, { align: "center" });
-    text(frame, "시험판 · 바위 언덕과 광물관", W / 2, H - 16, UI.dim, { align: "center", font: "small" });
+    text(frame, "시험판 2 · 광물관과 화석관", W / 2, H - 16, UI.dim, { align: "center", font: "small" });
   }
 }
 

@@ -80,32 +80,39 @@ export function bush(variant = 0) {
 }
 
 // ---- 바위: fresh=결이 보이는 바위, broken=부서진 돌무더기 ----
-export function boulder(seed = 0) {
-  return once("boulder" + seed, () => {
+const HARDSTONE = [C("#2c3038"), C("#3a3f4a"), C("#4a505e"), C("#5d6474"), C("#757d8e"), C("#959cab")];
+export function boulder(seed = 0, hard = false) {
+  return once("boulder" + seed + hard, () => {
     const W = 26, H = 22, p = new Pix(W, H);
+    const STONE_ = hard ? HARDSTONE : STONE;
     const blobs = [[13, 13, 11 + hash(seed, 1), 7.5], [9 + hash(seed, 2) * 2, 8, 6, 5], [17, 9, 5.5, 4.5]];
     for (const [cx, cy, rx, ry] of blobs)
       p.ellipse(cx, cy, rx, ry, 0, (x, y) => {
         const l = 0.62 - (x + 0.5 - 13) / 26 - (y + 0.5 - 10) / 13 + (valueNoise(x / 3, y / 3, seed + 3) - 0.5) * 0.25;
-        return tone(STONE, l, x, y);
+        return tone(STONE_, l, x, y);
       });
     // 면 나눔 선 (각진 느낌)
     for (let x = 3; x < 23; x++) {
       const y = Math.round(14 + Math.sin(x * 0.6 + seed) * 1.2);
-      if (p.get(x, y) && p.get(x, y - 1)) p.px(x, y, STONE[1]);
+      if (p.get(x, y) && p.get(x, y - 1)) p.px(x, y, STONE_[1]);
     }
     // 결: 위에서 아래로 꺾이며 내려가는 금 + 옆에 밝은 선
     let x = 10 + Math.floor(hash(seed, 4) * 6), y = 3;
     while (y < 20) {
       if (p.get(x, y) && p.get(x, y + 1)) {
-        p.px(x, y, STONE[0]);
-        if (p.get(x + 1, y)) p.px(x + 1, y, STONE[5]);
+        p.px(x, y, STONE_[0]);
+        if (p.get(x + 1, y)) p.px(x + 1, y, STONE_[5]);
       }
       y++;
       if (hash(seed, y, 5) < 0.45) x += hash(seed, y, 6) < 0.5 ? -1 : 1;
     }
-    // 이끼 한 점
-    for (let i = 0; i < 5; i++) {
+    // 단단한 바위: 반짝이는 광맥, 보통 바위: 이끼
+    if (hard)
+      for (let i = 0; i < 6; i++) {
+        const mx = 4 + Math.floor(hash(seed, i, 13) * 18), my = 5 + Math.floor(hash(seed, i, 14) * 12);
+        if (p.get(mx, my)) p.px(mx, my, C("#c6d4e6"));
+      }
+    else for (let i = 0; i < 5; i++) {
       const mx = 5 + Math.floor(hash(seed, i, 11) * 5), my = 15 + Math.floor(hash(seed, i, 12) * 3);
       if (p.get(mx, my)) p.px(mx, my, i % 2 ? LEAF[3] : LEAF[2]);
     }
@@ -442,6 +449,144 @@ export function pottedPlant(v = 0) {
         if (s > 2 && s < len - 2) p.px(x + 1, y, LEAF[3]);
       }
     }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 지층 바위: 줄무늬 층이 쌓인 큰 바위 ----
+const STRATA = [[C("#6e5440"), C("#86684e"), C("#9c7e60")], [C("#8a7a64"), C("#a2917a"), C("#b8a890")], [C("#5e5a52"), C("#75706a"), C("#8c8780")], [C("#9c6e4e"), C("#b48460"), C("#c89a74")]];
+export function strataWall(seed = 0, used = false) {
+  return once("strata" + seed + used, () => {
+    const W = 34, H = 30, p = new Pix(W, H);
+    const top = (x) => 6 + Math.round(Math.sin(x * 0.35 + seed) * 2 + hash(x >> 2, seed, 3) * 2);
+    for (let x = 1; x < W - 1; x++)
+      for (let y = top(x); y < H - 2; y++) {
+        const layer = Math.floor((y + Math.sin(x * 0.2 + seed) * 1.5) / 4) % STRATA.length;
+        const ramp = STRATA[layer], ly = (y + Math.sin(x * 0.2 + seed) * 1.5) % 4;
+        let v = 0.7 - (x / W) * 0.5;
+        if (ly < 1) v += 0.3;
+        if (ly > 3) v -= 0.4;
+        p.px(x, y, tone(ramp, Math.max(0, Math.min(1, v)), x, y));
+      }
+    // 윗면 (풀 조금)
+    for (let x = 1; x < W - 1; x++) {
+      p.px(x, top(x), LEAF[3]);
+      if (hash(x, seed, 5) < 0.5) p.px(x, top(x) - 1, LEAF[4]);
+    }
+    // 화석이 살짝 보이는 자리 (아직 안 깼을 때)
+    if (!used) {
+      p.px(12, 16, C("#e4d6b6"));
+      p.px(13, 16, C("#e4d6b6"));
+      p.px(13, 17, C("#cdb994"));
+      p.px(22, 21, C("#e4d6b6"));
+    } else {
+      for (let i = 0; i < 6; i++) p.px(10 + i * 3, 17 + (i % 2) * 3, C("#3a2e24"));
+    }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 화석 자국: 흙이 살짝 부푼 자리 + 갈라진 별 모양 금 + 하얀 뼈 끝 ----
+export function fossilMark(v = 0) {
+  return once("mark" + v, () => {
+    const p = new Pix(18, 13);
+    const soil = [C("#4a3424"), C("#5e4430"), C("#77583e"), C("#8e6c4c")];
+    p.ellipse(9, 7, 8, 5, 0, (x, y, u, vv) => tone(soil, 0.65 - vv * 0.35 - u * 0.1 + (hash(x, y, v) - 0.5) * 0.25, x, y));
+    const dark = C("#2b1e14");
+    for (let a = 0; a < 5; a++) {
+      const ang = (a / 5) * Math.PI * 2 + v, len = 3.5 + hash(a, v, 1) * 2.5;
+      for (let s = 0; s < len; s += 0.5) p.px(9 + Math.cos(ang) * s, 7 + Math.sin(ang) * s * 0.65, dark);
+    }
+    p.px(5 + v, 5, C("#e4d6b6"));
+    p.px(6 + v, 5, C("#cdb994"));
+    p.outline(C("#3e5a2c"));
+    return p.done();
+  });
+}
+
+// ---- 큰 뼈대 받침대 ----
+export function standSprite(done) {
+  return once("stand" + done, () => {
+    const p = new Pix(68, 18);
+    const top = done ? [C("#5d6474"), C("#757d8e"), C("#959cab")] : [C("#4a3f36"), C("#5e5244"), C("#736553")];
+    for (let y = 0; y < 18; y++)
+      for (let x = 0; x < 68; x++) {
+        const inTop = y < 8 && ((x - 34) / 34) ** 2 + ((y - 4) / 4) ** 2 <= 1;
+        if (inTop) p.px(x, y, tone(top, 0.7 - (y / 8) * 0.4, x, y));
+        else if (y >= 4 && x >= 3 && x < 65) p.px(x, y, tone([C("#3a2a1f"), C("#4f3826"), C("#674a32")], 0.6 - (y - 4) / 20 + ((x - 3) % 12 === 11 ? -0.3 : 0), x, y));
+      }
+    p.rect(28, 12, 12, 3, C("#b8913c"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 박물관 보관함(벽장), 창고 상자, 증축 게시판, 상환함, 공사 가림막 ----
+export function locker() {
+  return once("locker", () => {
+    const p = new Pix(22, 28);
+    const w = [C("#3a2a1f"), C("#4f3826"), C("#674a32"), C("#82603f")];
+    for (let y = 1; y < 27; y++) for (let x = 1; x < 21; x++) p.px(x, y, tone(w, 0.62 - y / 60 + (x === 10 || x === 11 ? -0.4 : 0), x, y));
+    p.rect(1, 1, 20, 1, w[3]);
+    p.rect(8, 13, 2, 3, C("#d9b55a"));
+    p.rect(12, 13, 2, 3, C("#d9b55a"));
+    p.rect(3, 4, 6, 6, C("#55708c"));
+    p.rect(13, 4, 6, 6, C("#55708c"));
+    p.px(4, 5, C("#a9c0d2"));
+    p.px(14, 5, C("#a9c0d2"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function chest() {
+  return once("chest", () => {
+    const p = new Pix(22, 18);
+    const w = [C("#4f3826"), C("#674a32"), C("#82603f"), C("#9c7650")];
+    for (let y = 6; y < 17; y++) for (let x = 1; x < 21; x++) p.px(x, y, tone(w, 0.6 - (y - 6) / 24, x, y));
+    p.ellipse(11, 6, 10, 4, 0, (x, y, u, v) => tone(w, 0.8 - v * 0.3, x, y));
+    p.rect(1, 6, 20, 1, C("#2b2430"));
+    for (const x of [4, 17]) p.rect(x, 2, 2, 15, C("#8a7a64"));
+    p.rect(9, 7, 4, 4, C("#d9b55a"));
+    p.px(10, 9, C("#2b2430"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function noticeBoard() {
+  return once("noticeBoard", () => {
+    const p = new Pix(22, 26);
+    p.rect(4, 15, 2, 11, BARK[2]);
+    p.rect(16, 15, 2, 11, BARK[2]);
+    p.rect(0, 0, 22, 16, BARK[2]);
+    p.rect(1, 1, 20, 14, C("#c9b89c"));
+    // 건물 그림
+    p.rect(5, 6, 12, 7, C("#bca787"));
+    for (let i = 0; i < 6; i++) p.rect(5 + i, 5 - Math.floor(i / 2), 12 - i * 2, 1, C("#3d5873"));
+    p.rect(10, 9, 2, 4, C("#5e4130"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function repayBox() {
+  return once("repayBox", () => {
+    const p = new Pix(18, 20);
+    for (let y = 5; y < 19; y++) for (let x = 1; x < 17; x++) p.px(x, y, tone([C("#2f4559"), C("#3d5873"), C("#4f7090"), C("#61839f")], 0.65 - (x - 1) / 40 - (y - 5) / 30, x, y));
+    p.rect(0, 3, 18, 3, C("#61839f"));
+    p.rect(4, 4, 10, 1, C("#1d1820"));
+    p.ellipse(9, 12, 3, 3, C("#d9b55a"));
+    p.px(9, 12, C("#8a6a2a"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function barrier() {
+  return once("barrier", () => {
+    const p = new Pix(14, 34);
+    for (let y = 0; y < 34; y++) for (let x = 2; x < 12; x++) p.px(x, y, ((y + x) >> 2) % 2 ? C("#d9b55a") : C("#3a2e24"));
+    p.rect(0, 0, 14, 2, BARK[2]);
+    p.rect(0, 32, 14, 2, BARK[2]);
     p.outline(OUT);
     return p.done();
   });

@@ -38,7 +38,8 @@ export class AppraiseScene {
     const g = this.game, it = this.cur, m = MINERAL_BY_ID[it.m];
     // 결과 물건: 보석류는 깎기 전 원석(raw), 나머지는 바로 광물(별은 원석 크기로)
     const r = hash(g.state.seed, it.seed | 0, 5);
-    this.result = m.cut ? { t: "raw", m: m.id, size: it.size, seed: it.seed } : { t: "min", m: m.id, stars: it.size === "L" ? (r < 0.5 ? 3 : 2) : r < 0.3 ? 2 : 1 };
+    const stars = it.size === "L" ? (r < 0.5 ? 3 : 2) : it.size === "M" ? (r < 0.75 ? 2 : r < 0.85 ? 3 : 1) : r < 0.3 ? 2 : 1;
+    this.result = m.cut ? { t: "raw", m: m.id, size: it.size, seed: it.seed } : { t: "min", m: m.id, stars };
     this.isNew = !g.state.donated[m.id] && !g.state.flags["seen_" + m.id];
   }
   update(game, dt, input) {
@@ -104,7 +105,7 @@ export class AppraiseScene {
     if (this.beamFx) this.beamFx.draw(frame, "back");
     const m = MINERAL_BY_ID[this.cur.m];
     if (this.phase === "shake" || this.phase === "crack") {
-      const spr = roughSprite(this.cur.size === "L", 48);
+      const spr = roughSprite(this.cur.size, 48);
       const sx = this.phase === "shake" ? Math.round(Math.sin(this.t * 40) * (this.t * 2)) : 0;
       blit(frame, spr, CX - 24 + sx, FLOOR - 44);
       if (this.phase === "crack") {

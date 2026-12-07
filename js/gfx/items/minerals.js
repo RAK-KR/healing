@@ -3,6 +3,7 @@
 import { Pix, C, tone, INK, mixc } from "../sprite.js";
 import { hash, valueNoise } from "../../core/rng.js";
 import { MINERAL_BY_ID } from "../../../data/minerals.js";
+import { fossilSprite, fossilRoughSprite } from "./fossils.js";
 
 const cache = {};
 
@@ -178,14 +179,17 @@ export function rawGemSprite(id, size = 16) {
   return (cache[key] = render("raw", m.ramp, size, id.length * 7 + 3));
 }
 
-/** 감정 전 원석(흙 덩어리). big=큰 원석. */
-export function roughSprite(big, size = 16) {
-  const key = "rough:" + big + ":" + size;
+/** 감정 전 원석(흙 덩어리). sz: "L" 큰 / "M" 보통 / "S" 작은 (옛 저장의 true/false도 받음) */
+export function roughSprite(sz, size = 16) {
+  if (sz === true) sz = "L";
+  if (sz === false) sz = "S";
+  const key = "rough:" + sz + ":" + size;
   if (cache[key]) return cache[key];
+  const big = sz === "L";
   const S = size, k = S / 16, p = new Pix(S, S);
   const dirt = [C("#3e3128"), C("#54443a"), C("#6b5a4c"), C("#857262"), C("#9e8a76")];
-  const r = big ? 6.6 : 4.6;
-  const pts = blob(8, 9.5, r, r * 0.85, big ? 3 : 4, 11).map(([x, y]) => [x * k, y * k]);
+  const r = sz === "L" ? 6.8 : sz === "M" ? 5.7 : 4.6;
+  const pts = blob(8, 9.5, r, r * 0.85, big ? 3 : sz === "M" ? 5 : 4, 11).map(([x, y]) => [x * k, y * k]);
   p.poly(pts, 0, (x, y) => {
     const u = (x + 0.5) / k - 8, v = (y + 0.5) / k - 9.5;
     const l = 0.6 - u * 0.05 - v * 0.09 + (valueNoise(x / (1.5 * k), y / (1.5 * k), 5) - 0.5) * 0.5;
@@ -207,7 +211,9 @@ export function roughSprite(big, size = 16) {
 
 /** 가방·진열장에 쓰는 물건 그림. */
 export function itemSprite(item, size = 16) {
-  if (item.t === "rough") return roughSprite(item.size === "L", size);
+  if (item.t === "rough") return roughSprite(item.size, size);
   if (item.t === "raw") return rawGemSprite(item.m, size);
+  if (item.t === "frough") return fossilRoughSprite(size);
+  if (!MINERAL_BY_ID[item.m]) return fossilSprite(item.m, size);
   return mineralSprite(item.m, size, item.stars);
 }

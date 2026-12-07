@@ -52,7 +52,8 @@ export class CutScene {
     this.ramp = this.m.ramp.map(C);
     const R = new Rand(((item.seed || 1) * 7919) | 0);
     // 원석 모양: 볼록한 다각형 (큰 원석이 더 큼)
-    const rad = item.size === "L" ? 48 : 40;
+    const rad = item.size === "L" ? 48 : item.size === "M" ? 44 : 40;
+    this.rad = rad;
     const pts = [];
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + R.range(-0.12, 0.12), r = rad * R.range(0.86, 1.04);
@@ -224,7 +225,7 @@ export class CutScene {
     // 남은 보석: 면 무늬 + 디더링 명암
     const ramp = this.ramp;
     // 면 나눔: 가운데에서 바깥 꼭짓점 쪽으로 부채꼴 면, 면마다 한 가지 밝기 (빛은 왼쪽 위)
-    const N = 14, R0 = this.item.size === "L" ? 48 : 40;
+    const N = 14, R0 = this.rad;
     drawPoly(p, this.poly, (x, y) => {
       const u = x + 0.5 - GX, v = y + 0.5 - GY, d = Math.hypot(u, v / 0.86) / R0;
       const sec = Math.floor(((Math.atan2(v, u) + Math.PI) / (Math.PI * 2)) * N), mid = (sec + 0.5) / N * Math.PI * 2 - Math.PI;
@@ -237,16 +238,27 @@ export class CutScene {
       return tone(ramp, Math.max(0, Math.min(1, l)), x, y);
     }, 1);
     outlinePoly(p, this.poly, 0xff302430);
-    // 흠
+    // 흠: 진한 얼룩 + 밝은 테두리 + 깜빡이는 빨간 고리. 고른 선으로 잘라 낼 수 있는 흠은 초록 고리.
+    const hov = this.focus === "lines" ? this.lines[this.sel] : null;
     for (const f of this.flaws) {
       const inside = insidePoly(this.poly, f.x, f.y);
-      const c = inside ? 0xff201820 : 0xff4a4250;
-      p.dot(f.x, f.y, c);
-      p.dot(f.x - 1, f.y, c, 0.8);
-      p.dot(f.x + 1, f.y, c, 0.8);
-      p.dot(f.x, f.y - 1, c, 0.8);
-      p.dot(f.x, f.y + 1, c, 0.8);
-      if (inside && Math.floor(game.t * 2) % 2) p.dot(f.x + 2, f.y - 2, 0xff7a6aff, 0.9);
+      if (!inside) {
+        p.dot(f.x, f.y, 0xff4a4250, 0.7);
+        continue;
+      }
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const d = Math.abs(dx) + Math.abs(dy);
+          if (d <= 1) p.dot(f.x + dx, f.y + dy, 0xff180c14);
+          else if (d === 2) p.dot(f.x + dx, f.y + dy, 0xff3a2028);
+          else if (d === 3 && (dx + dy) % 2) p.dot(f.x + dx, f.y + dy, 0xffe8e0f0, 0.9);
+        }
+      const willCut = hov && !hov.cut && hov.nx * (f.x - GX) + hov.ny * (f.y - GY) > hov.d;
+      const pulse = 6 + Math.sin(game.t * 6) * 1.2;
+      for (let a = 0; a < 20; a++) {
+        const ang = (a / 20) * Math.PI * 2;
+        p.dot(f.x + Math.cos(ang) * pulse, f.y + Math.sin(ang) * pulse, willCut ? 0xff78e09a : 0xff5050e8, 0.95);
+      }
     }
     // 깎는 선 6개
     this.lines.forEach((L, i) => {
@@ -264,15 +276,19 @@ export class CutScene {
     text(frame, this.m.name, W - 98, 13, UI.text);
     text(frame, `크기 ${Math.round(this.ratio * 100)}%`, W - 98, 30, UI.dim, { font: "small" });
     text(frame, `남은 흠 ${this.flawsLeft}개`, W - 98, 43, this.flawsLeft ? UI.warn : UI.ok, { font: "small" });
+    if (hov && !hov.cut) {
+      const n = this.flaws.filter((f) => insidePoly(this.poly, f.x, f.y) && hov.nx * (f.x - GX) + hov.ny * (f.y - GY) > hov.d).length;
+      text(frame, n ? `이 선: 흠 ${n}개 없앰` : "이 선: 흠 없음", 112, H - 30, n ? UI.ok : UI.dim, { align: "center", font: "small" });
+    }
     text(frame, `자른 횟수 ${this.cuts}/${MAXCUT}`, W - 98, 56, UI.dim, { font: "small" });
     text(frame, "지금 등급", W - 98, 71, UI.dim, { font: "small" });
     stars(frame, this.starsNow(), W - 98, 85);
     this.buttons.draw(frame);
     if (this.focus !== "buttons") this.buttons.sel = -1;
     else if (this.buttons.sel < 0) this.buttons.sel = 0;
-    text(frame, "흠을 피해서 크게 남기면 별 3개", 112, 8, UI.text, { align: "center" });
+    text(frame, "빨간 고리 = 흠. 흠을 잘라 내고 크게 남기면 별 3개", 112, 8, UI.text, { align: "center", font: "small" });
     text(frame, "←→ 선 고르기 · Z 자르기 · X 버튼으로", 112, H - 14, UI.dim, { font: "small", align: "center" });
-    if (this.msgT > 0) text(frame, this.msg, 112, H - 30, UI.warn, { align: "center" });
+    if (this.msgT > 0) text(frame, this.msg, 112, H - 42, UI.warn, { align: "center" });
   }
 }
 
