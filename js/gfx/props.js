@@ -1,0 +1,448 @@
+// 섬과 박물관의 물건 그림: 나무, 덤불, 바위, 박물관, 텐트, 판매함, 게시판, 배, 진열장, 감정대, 연마대.
+// 바닥과 같은 차분한 색, 4×4 디더링 명암, 진한 테두리. 처음 한 번 그려서 저장해 두고 씁니다.
+import { Pix, C, shade, mixc, tone, INK } from "./sprite.js";
+import { hash, valueNoise } from "../core/rng.js";
+
+const OUT = INK;
+const cache = {};
+const once = (k, f) => cache[k] || (cache[k] = f());
+
+const LEAF = [C("#24452a"), C("#2f5a2f"), C("#3e7034"), C("#4f863d"), C("#66a04b"), C("#86b962")];
+const BARK = [C("#3a2a1f"), C("#4f3826"), C("#674a32"), C("#82603f")];
+const STONE = [C("#5b554e"), C("#6f6860"), C("#867e74"), C("#9e968b"), C("#b8b0a4"), C("#d2cbbf")];
+
+// ---- 나무: 울퉁불퉁한 잎 덩어리 + 껍질 무늬 줄기 + 뿌리 ----
+export function tree(variant = 0) {
+  return once("tree" + variant, () => {
+    const W = 34, H = 42, p = new Pix(W, H);
+    // 줄기와 뿌리
+    for (let y = 24; y < 39; y++) {
+      const half = y > 35 ? 4 + (y - 35) * 0.8 : 3;
+      for (let x = Math.floor(17 - half); x < 17 + half; x++) {
+        const u = (x + 0.5 - 17) / half;
+        p.px(x, y, tone(BARK, 0.75 - u * 0.55 + (hash(x, y, 9) - 0.5) * 0.15, x, y));
+      }
+    }
+    for (let y = 26; y < 37; y += 3) p.px(15 + (y % 2), y, BARK[0]);
+    p.px(18, 29, BARK[0]);
+    p.px(18, 30, BARK[0]);
+    // 잎: 작은 공 여러 개를 겹쳐 울퉁불퉁한 덩어리
+    const R = (i) => hash(i, variant, 1);
+    const balls = [[17, 15, 12, 10]];
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + R(i) * 0.4;
+      balls.push([17 + Math.cos(a) * 10.5, 14 + Math.sin(a) * 8.5, 4.2 + R(i + 20) * 2, 3.8 + R(i + 40) * 1.6]);
+    }
+    balls.push([12, 9, 5, 4], [21, 8, 5, 4], [17, 5, 5, 4]);
+    for (const [cx, cy, rx, ry] of balls)
+      p.ellipse(cx, cy, rx, ry, 0, (x, y) => {
+        // 빛은 왼쪽 위에서: 덩어리 전체 기준 + 공마다 작은 볼록함
+        const gu = (x + 0.5 - 17) / 16, gv = (y + 0.5 - 14) / 13;
+        const lu = (x + 0.5 - cx) / rx, lv = (y + 0.5 - cy) / ry;
+        const l = 0.55 - gu * 0.35 - gv * 0.55 - lu * 0.12 - lv * 0.18 + (valueNoise(x / 3, y / 3, variant) - 0.5) * 0.25;
+        return tone(LEAF, l, x, y);
+      });
+    // 잎 결: 밝은 곳에 짧은 잎 모양 점
+    for (let i = 0; i < 26; i++) {
+      const x = 4 + Math.floor(hash(i, variant, 3) * 26), y = 3 + Math.floor(hash(i, variant, 4) * 22);
+      const c = p.get(x, y);
+      if (c === LEAF[3] || c === LEAF[4]) {
+        p.px(x, y, LEAF[5]);
+        p.over(x - 1, y + 1, LEAF[4]);
+      } else if (c === LEAF[2]) {
+        p.px(x, y, LEAF[1]);
+        p.over(x + 1, y - 1, LEAF[1]);
+      }
+    }
+    // 열매 대신 하얀 꽃망울 몇 개 (나무마다 다름)
+    if (variant % 3 === 1)
+      for (let i = 0; i < 5; i++) {
+        const x = 6 + Math.floor(hash(i, variant, 7) * 22), y = 5 + Math.floor(hash(i, variant, 8) * 16);
+        if (p.get(x, y)) p.px(x, y, C("#e9dfcf"));
+      }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+export function bush(variant = 0) {
+  return once("bush" + variant, () => {
+    const p = new Pix(20, 16);
+    for (const [cx, cy, rx, ry] of [[10, 9, 8.5, 6], [5, 10, 4.5, 4], [15, 10, 4.5, 4], [9, 5, 4.5, 3.5]])
+      p.ellipse(cx, cy, rx, ry, 0, (x, y) => tone(LEAF, 0.6 - (x - 10) / 18 - (y - 8) / 9 + (valueNoise(x / 2.5, y / 2.5, 4 + variant) - 0.5) * 0.3, x, y));
+    for (let i = 0; i < 4; i++) {
+      const x = 4 + Math.floor(hash(i, variant, 5) * 12), y = 4 + Math.floor(hash(i, variant, 6) * 7);
+      if (p.get(x, y)) p.px(x, y, i % 2 ? C("#d88aa0") : C("#e9dfcf"));
+    }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 바위: fresh=결이 보이는 바위, broken=부서진 돌무더기 ----
+export function boulder(seed = 0) {
+  return once("boulder" + seed, () => {
+    const W = 26, H = 22, p = new Pix(W, H);
+    const blobs = [[13, 13, 11 + hash(seed, 1), 7.5], [9 + hash(seed, 2) * 2, 8, 6, 5], [17, 9, 5.5, 4.5]];
+    for (const [cx, cy, rx, ry] of blobs)
+      p.ellipse(cx, cy, rx, ry, 0, (x, y) => {
+        const l = 0.62 - (x + 0.5 - 13) / 26 - (y + 0.5 - 10) / 13 + (valueNoise(x / 3, y / 3, seed + 3) - 0.5) * 0.25;
+        return tone(STONE, l, x, y);
+      });
+    // 면 나눔 선 (각진 느낌)
+    for (let x = 3; x < 23; x++) {
+      const y = Math.round(14 + Math.sin(x * 0.6 + seed) * 1.2);
+      if (p.get(x, y) && p.get(x, y - 1)) p.px(x, y, STONE[1]);
+    }
+    // 결: 위에서 아래로 꺾이며 내려가는 금 + 옆에 밝은 선
+    let x = 10 + Math.floor(hash(seed, 4) * 6), y = 3;
+    while (y < 20) {
+      if (p.get(x, y) && p.get(x, y + 1)) {
+        p.px(x, y, STONE[0]);
+        if (p.get(x + 1, y)) p.px(x + 1, y, STONE[5]);
+      }
+      y++;
+      if (hash(seed, y, 5) < 0.45) x += hash(seed, y, 6) < 0.5 ? -1 : 1;
+    }
+    // 이끼 한 점
+    for (let i = 0; i < 5; i++) {
+      const mx = 5 + Math.floor(hash(seed, i, 11) * 5), my = 15 + Math.floor(hash(seed, i, 12) * 3);
+      if (p.get(mx, my)) p.px(mx, my, i % 2 ? LEAF[3] : LEAF[2]);
+    }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function rubble(seed = 0) {
+  return once("rubble" + seed, () => {
+    const p = new Pix(26, 14);
+    const stones = [[6, 9, 3.6, 2.6], [13, 10, 4.2, 2.9], [20, 9, 3.2, 2.3], [10, 6, 2.6, 2], [17, 5, 2.2, 1.7]];
+    for (const [x, y, rx, ry] of stones)
+      p.ellipse(x + hash(seed, x) * 1.5, y, rx, ry, 0, (xx, yy, u, v) => tone(STONE, 0.6 - u * 0.25 - v * 0.45, xx, yy));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 박물관 (바깥): 7×5칸 + 지붕 높이 ----
+export function museum() {
+  return once("museum", () => {
+    const W = 116, H = 92, p = new Pix(W, H), ox = 2;
+    const wall = [C("#a8916e"), C("#bca787"), C("#ccb898"), C("#dccaa9")];
+    const roof = [C("#2f4559"), C("#3d5873"), C("#4f7090"), C("#61839f"), C("#7d9db5")];
+    const col = [C("#9f9484"), C("#b8ad9d"), C("#d0c6b6"), C("#e6ddcf")];
+    // 지붕: 비늘 기와
+    p.poly([[ox + 2, 32], [ox + 56, 4], [ox + 110, 32]], roof[2], (x, y) => {
+      const row = Math.floor((y - 4) / 4), off = row % 2 ? 3 : 0, lx = (x + off) % 6, ly = (y - 4) % 4;
+      let v = 0.55 - (y - 4) / 60;
+      if (ly === 3) v -= 0.35;
+      else if (lx === 0) v -= 0.2;
+      else if (ly === 0) v += 0.15;
+      return tone(roof, v, x, y);
+    });
+    p.rect(ox, 30, 112, 6, roof[1]);
+    p.rect(ox, 30, 112, 1, roof[3]);
+    p.rect(ox, 35, 112, 1, roof[0]);
+    // 박공 가운데 둥근 창
+    p.ellipse(ox + 56, 20, 7, 7, 0, (x, y, u, v) => (u * u + v * v > 0.6 ? col[2] : tone([C("#6f86a0"), C("#9ab3c9"), C("#c9d8e4")], 0.6 - u * 0.4 - v * 0.4, x, y)));
+    p.line(ox + 56, 14, ox + 56, 26, col[1]);
+    p.line(ox + 50, 20, ox + 62, 20, col[1]);
+    // 벽: 돌 블록
+    for (let y = 36; y < 82; y++)
+      for (let x = ox + 6; x < ox + 106; x++) {
+        const row = Math.floor((y - 36) / 6), off = row % 2 ? 7 : 0, lx = (x + off) % 14, ly = (y - 36) % 6;
+        let v = 0.6 + (hash(Math.floor((x + off) / 14), row, 3) - 0.5) * 0.2;
+        if (ly === 5 || lx === 0) v = 0.05;
+        else if (ly === 0) v += 0.2;
+        p.px(x, y, tone(wall, v, x, y));
+      }
+    // 기둥 4개
+    for (const cx of [ox + 13, ox + 35, ox + 77, ox + 99]) {
+      for (let y = 38; y < 80; y++)
+        for (let x = cx - 4; x < cx + 4; x++) p.px(x, y, tone(col, 0.85 - (x - cx + 4) / 9 + (x === cx ? 0.1 : 0), x, y));
+      for (let y = 38; y < 80; y += 7) p.px(cx + 1, y, col[1]);
+      p.rect(cx - 6, 36, 12, 3, col[3]);
+      p.rect(cx - 6, 38, 12, 1, col[1]);
+      p.rect(cx - 6, 79, 12, 3, col[1]);
+      p.rect(cx - 6, 79, 12, 1, col[2]);
+    }
+    // 창문 (밤에 빛남 → windows() 위치를 같이 내보냄)
+    for (const wx of [ox + 20, ox + 82]) {
+      p.ellipse(wx + 5, 48, 6, 4, C("#3d3446"));
+      p.rect(wx - 1, 48, 12, 17, C("#3d3446"));
+      p.rect(wx, 48, 10, 16, C("#55708c"));
+      p.ellipse(wx + 5, 48, 5, 3, C("#55708c"));
+      for (let y = 46; y < 64; y++) for (let x = wx; x < wx + 10; x++) if (p.get(x, y) === C("#55708c") && (x - wx) + (y - 46) * 0.3 < 4) p.px(x, y, C("#7f9bb5"));
+      p.rect(wx + 4, 45, 2, 19, C("#3d3446"));
+      p.rect(wx, 55, 10, 1, C("#3d3446"));
+      p.rect(wx - 2, 64, 14, 2, col[2]);
+    }
+    // 문 (아치 + 두 짝 나무문)
+    const dw = [C("#4a3224"), C("#5e4130"), C("#76543c"), C("#8e6a4c")];
+    p.rect(ox + 45, 56, 22, 26, C("#3d3446"));
+    p.ellipse(ox + 56, 56, 11, 8, C("#3d3446"));
+    for (let y = 50; y < 82; y++)
+      for (let x = ox + 47; x < ox + 65; x++) {
+        const u = (x + 0.5 - (ox + 56)) / 9, v = (y + 0.5 - 57) / 6.5;
+        if (y < 57 && u * u + v * v > 1) continue;
+        const board = Math.floor((x - ox - 47) / 3);
+        p.px(x, y, tone(dw, 0.55 + (board % 2 ? -0.12 : 0.08) - (x - ox - 47) / 60, x, y));
+      }
+    p.rect(ox + 55, 50, 2, 32, dw[0]);
+    p.px(ox + 53, 68, C("#d9b55a"));
+    p.px(ox + 58, 68, C("#d9b55a"));
+    // 간판
+    p.rect(ox + 38, 38, 36, 11, C("#2f4559"));
+    p.rect(ox + 39, 39, 34, 9, C("#3d5873"));
+    p.rect(ox + 39, 39, 34, 1, C("#4f7090"));
+    // 계단
+    p.rect(ox + 40, 82, 32, 3, col[2]);
+    p.rect(ox + 40, 82, 32, 1, col[3]);
+    p.rect(ox + 37, 85, 38, 3, col[1]);
+    p.rect(ox + 37, 85, 38, 1, col[2]);
+    // 벽 아래 화단 (꽃은 식물)
+    for (const bx of [ox + 18, ox + 80]) {
+      p.rect(bx, 76, 16, 5, C("#6b4a32"));
+      for (let x = bx + 1; x < bx + 15; x++) p.px(x, 75 - (x % 3 === 0 ? 1 : 0), x % 4 ? LEAF[3] : LEAF[4]);
+      p.px(bx + 3, 73, C("#d88aa0"));
+      p.px(bx + 8, 74, C("#e9dfcf"));
+      p.px(bx + 12, 73, C("#d88aa0"));
+    }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export const MUSEUM_WINDOWS = [[22, 46, 10, 18], [84, 46, 10, 18]];
+
+// ---- 텐트 (숙소) ----
+export function tent() {
+  return once("tent", () => {
+    const p = new Pix(54, 44);
+    const cv = [C("#6e3a34"), C("#8c4c40"), C("#a8644f"), C("#c07f63"), C("#d79b80")];
+    p.poly([[3, 40], [27, 4], [51, 40]], cv[2], (x, y) => {
+      const s = (x - 27) / Math.max(1, y - 4);
+      let v = 0.62 - s * 0.55 - (y - 4) / 120;
+      if ((y - 4) % 8 === 7) v -= 0.25;
+      return tone(cv, v, x, y);
+    });
+    // 크림색 줄무늬
+    for (let y = 12; y < 40; y += 8) for (let x = 0; x < 54; x++) if (p.get(x, y)) p.px(x, y, mixc(p.get(x, y), C("#e3cfae"), 0.65));
+    // 입구 (열린 천)
+    p.poly([[19, 40], [27, 17], [35, 40]], C("#2e2228"));
+    p.poly([[27, 17], [35, 40], [31, 40]], C("#a8644f"));
+    p.poly([[27, 17], [19, 40], [22, 40]], C("#8c4c40"));
+    // 말뚝과 줄
+    p.line(0, 41, 6, 36, C("#9c8a74"));
+    p.line(53, 41, 48, 36, C("#9c8a74"));
+    // 깃발
+    p.line(27, 4, 27, 0, OUT);
+    p.rect(28, 0, 5, 3, C("#d9b55a"));
+    // 초롱
+    p.rect(41, 27, 4, 6, C("#e3b35a"));
+    p.rect(41, 27, 4, 1, C("#4a3224"));
+    p.px(42, 26, OUT);
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 판매함 ----
+export function sellbox() {
+  return once("sellbox", () => {
+    const p = new Pix(20, 22);
+    const w = [C("#4f3826"), C("#674a32"), C("#82603f"), C("#9c7650")];
+    for (let y = 7; y < 21; y++) for (let x = 1; x < 19; x++) p.px(x, y, tone(w, 0.65 - (x - 1) / 40 - (y - 7) / 30 + ((x - 1) % 6 === 5 ? -0.3 : 0), x, y));
+    p.rect(0, 3, 20, 5, w[2]);
+    p.rect(0, 3, 20, 1, w[3]);
+    p.rect(0, 7, 20, 1, w[0]);
+    p.rect(5, 5, 10, 1, C("#1d1820"));
+    // 놋쇠 동전 장식
+    p.ellipse(10, 13.5, 3.5, 3.5, 0, (x, y, u, v) => tone([C("#8a6a2a"), C("#b8913c"), C("#ddb95c"), C("#f2dc94")], 0.6 - u * 0.4 - v * 0.5, x, y));
+    p.px(10, 13, C("#8a6a2a"));
+    p.rect(1, 19, 18, 2, w[0]);
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 게시판 ----
+export function board() {
+  return once("board", () => {
+    const p = new Pix(22, 26);
+    p.rect(3, 14, 3, 12, BARK[2]);
+    p.rect(16, 14, 3, 12, BARK[2]);
+    p.rect(3, 14, 1, 12, BARK[3]);
+    p.rect(0, 1, 22, 15, BARK[2]);
+    p.rect(1, 2, 20, 13, C("#a88a62"));
+    for (let y = 2; y < 15; y++) for (let x = 1; x < 21; x++) if (hash(x, y, 3) < 0.12) p.px(x, y, C("#977a54"));
+    p.rect(3, 4, 6, 8, C("#e8dcc4"));
+    for (let y = 6; y < 11; y += 2) p.rect(4, y, 4, 1, C("#a89a84"));
+    p.rect(11, 3, 7, 6, C("#c3d3dc"));
+    p.ellipse(14.5, 6, 2, 2, C("#d9b55a"));
+    p.rect(11, 10, 7, 3, C("#e3cfae"));
+    p.px(5, 4, C("#b85a5a"));
+    p.px(14, 3, C("#b85a5a"));
+    p.rect(0, 0, 22, 1, BARK[3]);
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 작은 배 ----
+export function boat() {
+  return once("boat", () => {
+    const p = new Pix(36, 20);
+    const hull = [C("#6e3a34"), C("#8c4c40"), C("#a8644f"), C("#c07f63")];
+    p.poly([[1, 9], [35, 9], [30, 18], [6, 18]], hull[2], (x, y) => tone(hull, 0.85 - (y - 9) / 10, x, y));
+    p.rect(1, 8, 34, 2, C("#d8c8a8"));
+    p.rect(1, 13, 34, 1, C("#d8c8a8"));
+    p.rect(10, 3, 15, 6, C("#cdbd9c"));
+    p.rect(10, 3, 15, 1, C("#e3d6bb"));
+    p.rect(12, 5, 3, 3, C("#55708c"));
+    p.rect(18, 5, 3, 3, C("#55708c"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 박물관 안: 진열장 ----
+export function caseSprite(lit) {
+  return once("case" + lit, () => {
+    const p = new Pix(20, 30);
+    const wood = [C("#3a2a1f"), C("#4f3826"), C("#674a32"), C("#82603f")];
+    for (let y = 17; y < 29; y++) for (let x = 2; x < 18; x++) p.px(x, y, tone(wood, 0.7 - (y - 17) / 18 - (x - 2) / 50, x, y));
+    p.rect(2, 17, 16, 1, wood[3]);
+    p.rect(6, 20, 8, 5, lit ? C("#e3cfae") : C("#bfae8e")); // 이름표
+    p.rect(7, 22, 6, 1, C("#8e7a5c"));
+    // 유리 상자
+    const gl = lit ? [C("#8aa4b4"), C("#b4ccd8"), C("#d8e6ec")] : [C("#6d8190"), C("#8ea2b0"), C("#b0c0ca")];
+    for (let y = 2; y < 17; y++) for (let x = 2; x < 18; x++) p.px(x, y, tone(gl, 0.55 - (x - 2) / 40 + ((x - y) % 9 === 0 ? 0.4 : 0), x, y));
+    p.rect(3, 3, 1, 13, gl[2]);
+    p.rect(2, 1, 16, 1, wood[3]);
+    p.rect(2, 16, 16, 1, wood[1]);
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+export function desk(kind) {
+  return once("desk" + kind, () => {
+    const p = new Pix(38, 28);
+    const top = kind === "appraise" ? [C("#2f4559"), C("#3d5873"), C("#4f7090"), C("#61839f")] : [C("#3e5a32"), C("#4f6f3e"), C("#64864c"), C("#7a9c5e")];
+    const wood = [C("#3a2a1f"), C("#4f3826"), C("#674a32"), C("#82603f")];
+    for (let y = 11; y < 27; y++) for (let x = 1; x < 37; x++) p.px(x, y, tone(wood, 0.62 - (y - 11) / 30 + ((x - 1) % 9 === 8 ? -0.3 : 0), x, y));
+    p.rect(4, 14, 13, 8, wood[3]);
+    p.rect(21, 14, 13, 8, wood[3]);
+    p.rect(9, 17, 3, 1, C("#d9b55a"));
+    p.rect(26, 17, 3, 1, C("#d9b55a"));
+    p.rect(0, 7, 38, 5, top[2]);
+    p.rect(0, 7, 38, 1, top[3]);
+    p.rect(0, 11, 38, 1, top[0]);
+    if (kind === "appraise") {
+      // 돋보기와 붓
+      p.ellipse(12, 4.5, 4, 3, 0, (x, y, u, v) => (u * u + v * v > 0.55 ? C("#b8913c") : C("#c9d8e4")));
+      p.rect(16, 5, 5, 1, BARK[2]);
+      p.rect(26, 2, 1, 5, BARK[3]);
+      p.rect(25, 0, 3, 3, C("#e3cfae"));
+    } else {
+      // 숫돌 바퀴
+      p.ellipse(19, 3.5, 6, 4, 0, (x, y, u, v) => (u * u + v * v < 0.2 ? STONE[1] : tone(STONE, 0.7 - u * 0.3 - v * 0.4, x, y)));
+      p.rect(18, 7, 2, 1, BARK[1]);
+    }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+/** 바닥 그림자 (반투명 타원). */
+export function shadowSprite(w, h) {
+  return once("shadow" + w + "x" + h, () => {
+    const p = new Pix(w, h);
+    const c = ((95 & 255) << 24) | (C("#1d1820") & 0xffffff);
+    p.ellipse(w / 2, h / 2, w / 2, h / 2, c);
+    return p.done();
+  });
+}
+
+export { mixc, shade };
+
+// ---- 가로등 ----
+export function lamp() {
+  return once("lamp", () => {
+    const p = new Pix(10, 26);
+    const iron = [C("#2b2430"), C("#3d3446"), C("#55506a")];
+    p.rect(4, 8, 2, 16, iron[1]);
+    p.rect(4, 8, 1, 16, iron[2]);
+    p.rect(2, 23, 6, 3, iron[1]);
+    p.rect(2, 1, 6, 7, iron[0]);
+    p.rect(3, 2, 4, 5, C("#e3b35a"));
+    p.rect(3, 2, 2, 2, C("#f2dc94"));
+    p.rect(1, 0, 8, 2, iron[1]);
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 박물관 벽 장식: 액자, 창문 ----
+export function frameArt(seed) {
+  return once("frame" + seed, () => {
+    const p = new Pix(16, 12);
+    p.rect(0, 0, 16, 12, C("#b8913c"));
+    p.rect(1, 1, 14, 10, C("#8a6a2a"));
+    // 그림: 바다와 섬 풍경
+    for (let y = 2; y < 10; y++)
+      for (let x = 2; x < 14; x++) {
+        let c = y < 5 ? C("#9ab3c9") : y < 7 ? C("#46849f") : C("#c9ad7c");
+        if (seed % 2 && y >= 4 && y < 7 && Math.abs(x - 9) < 3 - (y - 4)) c = C("#5c8c41");
+        if (!(seed % 2) && y >= 3 && y < 7 && Math.abs(x - 6) <= (y - 3)) c = C("#8e877d");
+        p.px(x, y, c);
+      }
+    p.outline(OUT);
+    return p.done();
+  });
+}
+
+// ---- 박물관 안 소품: 현판, 벽 창문, 화분 ----
+export function plaqueSprite() {
+  return once("plaque2", () => {
+    const p = new Pix(60, 12);
+    p.rect(0, 0, 60, 12, C("#6e5a44"));
+    p.rect(1, 1, 58, 10, C("#3d2c22"));
+    p.rect(1, 1, 58, 1, C("#4f3a2c"));
+    p.rect(0, 0, 60, 1, C("#a8916e"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function wallWindow() {
+  return once("wwin", () => {
+    const p = new Pix(16, 9);
+    p.rect(0, 0, 16, 9, C("#6e5a44"));
+    for (let y = 1; y < 8; y++) for (let x = 1; x < 15; x++) p.px(x, y, tone([C("#55708c"), C("#7f9bb5"), C("#a9c0d2")], 0.75 - y / 12 + (x < 6 ? 0.15 : 0), x, y));
+    p.rect(7, 1, 2, 7, C("#6e5a44"));
+    p.rect(0, 8, 16, 1, C("#a8916e"));
+    p.outline(OUT);
+    return p.done();
+  });
+}
+export function pottedPlant(v = 0) {
+  return once("plant" + v, () => {
+    const p = new Pix(16, 24);
+    // 화분
+    for (let y = 15; y < 23; y++) for (let x = 3; x < 13; x++) if (x >= 3 + (y - 15) * 0.25 && x < 13 - (y - 15) * 0.25) p.px(x, y, tone([C("#6e3a34"), C("#8c4c40"), C("#a8644f")], 0.7 - (x - 3) / 14, x, y));
+    p.rect(2, 14, 12, 2, C("#a8644f"));
+    p.rect(2, 14, 12, 1, C("#c07f63"));
+    // 잎: 위로 뻗은 길쭉한 잎 여러 장
+    const leaves = 5 + (v % 3);
+    for (let i = 0; i < leaves; i++) {
+      const a = -Math.PI / 2 + (i / (leaves - 1) - 0.5) * 2.2, len = 9 + hash(i, v, 2) * 4;
+      for (let s = 0; s < len; s++) {
+        const x = 8 + Math.cos(a) * s * 0.75, y = 14 + Math.sin(a) * s * 0.95 + (s / len) ** 2 * 3;
+        p.px(x, y, s < len * 0.3 ? LEAF[2] : tone(LEAF, 0.45 + (Math.cos(a) < 0 ? 0.25 : 0) - s / len * 0.1, Math.round(x), Math.round(y)));
+        if (s > 2 && s < len - 2) p.px(x + 1, y, LEAF[3]);
+      }
+    }
+    p.outline(OUT);
+    return p.done();
+  });
+}

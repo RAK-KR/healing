@@ -1,0 +1,30 @@
+@font-face { font-family: "Galmuri11"; src: url("../fonts/Galmuri11.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Galmuri9"; src: url("../fonts/Galmuri9.woff2") format("woff2"); font-display: block; }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #120e14; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Galmuri11", sans-serif; color: #efe6d4; }
+#wrap { display: flex; align-items: center; justify-content: center; flex: 1 1 auto; width: 100%; min-height: 0; }
+#game { image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #120e14; }
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #a89c8c; background: #120e14; }
+
+/* 터치 조작 (손가락 기기에서만 보임) */
+#pad { display: none; width: 100%; padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); justify-content: space-between; align-items: center; flex: 0 0 auto; }
+body.touch #pad { display: flex; }
+#dpad { position: relative; width: 128px; height: 128px; border-radius: 50%; background: #2a2430; border: 3px solid #6e6052; touch-action: none; }
+#dpad .arr { position: absolute; width: 0; height: 0; border: 12px solid transparent; opacity: 0.8; }
+#dpad .up { left: 52px; top: 8px; border-bottom-color: #a8916e; }
+#dpad .down { left: 52px; bottom: 8px; border-top-color: #a8916e; }
+#dpad .left { top: 52px; left: 8px; border-right-color: #a8916e; }
+#dpad .right { top: 52px; right: 8px; border-left-color: #a8916e; }
+#btns { display: grid; grid-template-columns: auto auto; gap: 10px 14px; align-items: center; }
+#btns button { font-family: "Galmuri11", sans-serif; color: #efe6d4; background: #383040; border: 3px solid #a8916e; border-radius: 50%; width: 62px; height: 62px; font-size: 18px; touch-action: none; }
+#btns button.small { width: 62px; height: 34px; border-radius: 10px; font-size: 13px; border-color: #6e6052; }
+#btns button.on { background: #6e6052; }
+#btns .a { border-color: #e3b35a; }
+
+/* 가로 화면 휴대폰: 조작 버튼을 화면 양옆 위에 겹쳐 놓음 */
+@media (orientation: landscape) {
+  body.touch #pad { position: fixed; inset: auto 0 0 0; padding: 0 16px 12px; pointer-events: none; }
+  body.touch #pad > * { pointer-events: auto; opacity: 0.85; }
+}

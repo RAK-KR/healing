@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#120e14">
+<title>힐링</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 8 8%22 shape-rendering=%22crispEdges%22%3E%3Cpath fill=%22%23a073c8%22 d=%22M2 1h4v1h1v3H6v1H5v1H3V6H2V5H1V2h1z%22/%3E%3Cpath fill=%22%23cfb0e4%22 d=%22M3 2h2v1H3z%22/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="320" height="180" aria-label="힐링 게임 화면"></canvas>
+</div>
+<div id="pad" class="touch-only">
+  <div id="dpad" aria-label="방향 패드"><span class="arr up"></span><span class="arr down"></span><span class="arr left"></span><span class="arr right"></span></div>
+  <div id="btns">
+    <button data-act="bag" class="small">가방</button>
+    <button data-act="esc" class="small">메뉴</button>
+    <button data-act="cancel" class="b">X</button>
+    <button data-act="ok" class="a">Z</button>
+  </div>
+</div>
+<div id="loading">불러오는 중...</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
