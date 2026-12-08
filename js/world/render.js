@@ -27,7 +27,7 @@ export function drawWorld(frame, p, game) {
     if (o.flat || o.hidden) continue;
     const spr = spriteOf(o, game);
     if (!spr) continue;
-    const sx = o.x + o.dx - cx, sy = o.y + o.dy - cy;
+    const sx = o.x + offX(o, spr) - cx, sy = o.y + offY(o, spr) - cy;
     if (sx > frame.w + 4 || sy > frame.h + 4 || sx + spr.w < -4 || sy + spr.h < -4) continue;
     list.push({ y: o.y, o, spr });
   }
@@ -39,7 +39,11 @@ export function drawWorld(frame, p, game) {
     const o = it.o;
     if (o && o.shadow) {
       let [w, h] = o.shadow;
-      if (o.kind === "rock" && !(state.rocks[o.idx] && state.rocks[o.idx].fresh)) (w = 18), (h = 5);
+      // 바위·지층 바위는 그림 안에 그림자가 있음. 부서진 돌만 작은 그림자.
+      if (o.kind === "rock") {
+        if (state.rocks[o.idx] && state.rocks[o.idx].fresh) continue;
+        (w = 18), (h = 5);
+      }
       blit(frame, props.shadowSprite(w, h), o.x - w / 2 - cx, o.y - h / 2 - cy + 1);
     }
   }
@@ -51,9 +55,9 @@ export function drawWorld(frame, p, game) {
       continue;
     }
     const o = it.o;
-    let yy = o.y + o.dy - cy;
+    let yy = o.y + offY(o, it.spr) - cy;
     if (o.bob) yy += Math.round(Math.sin(t * 1.6) * 1);
-    blit(frame, it.spr, o.x + o.dx - cx, yy);
+    blit(frame, it.spr, o.x + offX(o, it.spr) - cx, yy);
     if (o.kind === "museum") drawText(frame, o.sign, o.x - cx, o.y - 42 - cy, SIGN, { font: "small", align: "center", shadow: SIGN_SH });
     if (o.kind === "case") drawCaseItem(frame, o, game, cx, cy);
     if (o.kind === "stand") drawSkeleton(frame, o, game, cx, cy);
@@ -74,6 +78,10 @@ export function drawWorld(frame, p, game) {
     }
   }
 }
+
+// 그림에 기준점(ax, ay)이 있으면 그걸 쓰고, 없으면 물건의 dx, dy를 씀.
+const offX = (o, spr) => (spr && spr.ax != null ? -spr.ax : o.dx);
+const offY = (o, spr) => (spr && spr.ay != null ? -spr.ay : o.dy);
 
 function spriteOf(o, game) {
   if (o.spr) return o.spr;

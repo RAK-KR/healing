@@ -8,6 +8,7 @@ const FONTS = {
 const cache = new Map();
 const hasDom = typeof document !== "undefined";
 let cvs = null, ctx = null;
+const SS = 8; // 크게 그려서 읽는 배수
 
 export async function loadFonts() {
   if (!hasDom || !document.fonts) return;
@@ -28,21 +29,26 @@ function glyphs(str, font) {
     cvs = document.createElement("canvas");
     ctx = cvs.getContext("2d", { willReadFrequently: true });
   }
-  ctx.font = `${F.size}px ${F.family}`;
-  const w = Math.max(1, Math.ceil(ctx.measureText(str).width));
+  // 운영체제마다 작은 글자를 그리는 방식(번짐·힌팅)이 달라서, 12px 그대로 그리면 윈도우에서 "째" 같은
+  // 획이 많은 글자가 뭉개짐. 그래서 8배 크기로 그린 뒤 칸마다 가운데 점 하나만 읽어 도트로 만듦.
+  const K = SS;
+  ctx.font = `${F.size * K}px ${F.family}`;
+  const w = Math.max(1, Math.round(ctx.measureText(str).width / K));
   const h = F.h + 5;
-  if (cvs.width < w + 2 || cvs.height < h) {
-    cvs.width = Math.max(cvs.width, w + 2);
-    cvs.height = Math.max(cvs.height, h);
+  if (cvs.width < (w + 2) * K || cvs.height < h * K) {
+    cvs.width = Math.max(cvs.width, (w + 2) * K);
+    cvs.height = Math.max(cvs.height, h * K);
   }
   ctx.clearRect(0, 0, cvs.width, cvs.height);
-  ctx.font = `${F.size}px ${F.family}`;
+  ctx.font = `${F.size * K}px ${F.family}`;
   ctx.textBaseline = "top";
   ctx.fillStyle = "#fff";
-  ctx.fillText(str, 0, F.top);
-  const d = ctx.getImageData(0, 0, w, h).data;
+  ctx.fillText(str, 0, F.top * K);
+  const d = ctx.getImageData(0, 0, w * K, h * K).data;
   const m = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) m[i] = d[i * 4 + 3] >= 110 ? 1 : 0;
+  const half = K >> 1, row = w * K;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) m[y * w + x] = d[((y * K + half) * row + x * K + half) * 4 + 3] >= 128 ? 1 : 0;
   g = { w, h, m, off: F.top - 1 };
   if (cache.size > 1500) cache.clear();
   cache.set(key, g);

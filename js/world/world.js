@@ -45,11 +45,11 @@ export class World {
     });
     ISLAND.rocks.forEach((r, i) => {
       const x = r.x * T + 8, y = r.y * T + 13;
-      add({ kind: "rock", idx: i, x, y, spr: null, dx: -13, dy: -20, box: { x: x - 9, y: y - 7, w: 18, h: 8 }, shadow: [24, 7], act: { label: "바위 깨기", id: "rock" } });
+      add({ kind: "rock", idx: i, x, y, spr: null, dx: -16, dy: -21, box: { x: x - 11, y: y - 7, w: 22, h: 8 }, shadow: [18, 5], act: { label: "바위 깨기", id: "rock" } });
     });
     ISLAND.strata.forEach(([tx, ty], i) => {
       const x = tx * T + 16, y = ty * T + 14;
-      add({ kind: "strata", idx: i, x, y, spr: null, dx: -17, dy: -29, box: { x: x - 14, y: y - 10, w: 28, h: 11 }, shadow: [32, 6], act: { label: "지층 바위", id: "strata" } });
+      add({ kind: "strata", idx: i, x, y, spr: null, dx: -22, dy: -27, box: { x: x - 17, y: y - 9, w: 34, h: 10 }, act: { label: "지층 바위", id: "strata" } });
     });
     // 박물관
     {

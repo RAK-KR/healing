@@ -81,44 +81,89 @@ export function bush(variant = 0) {
 
 // ---- 바위: fresh=결이 보이는 바위, broken=부서진 돌무더기 ----
 const HARDSTONE = [C("#2c3038"), C("#3a3f4a"), C("#4a505e"), C("#5d6474"), C("#757d8e"), C("#959cab")];
+// 바위: 윗면(밝음)과 앞면(어두움)이 나뉜 땅에 박힌 덩어리.
+// 바닥은 평평하게 묻혀 있고, 바닥 줄은 가장 어둡고, 그림자와 부스러기를 그림 안에 같이 그려서 떠 보이지 않게 함.
+// 기준점(o.y)은 그림의 BASE 줄.
+export const BOULDER_BASE = 21;
+const SHADOW_C = (a) => ((a & 255) << 24) | (C("#1d1820") & 0xffffff);
 export function boulder(seed = 0, hard = false) {
   return once("boulder" + seed + hard, () => {
-    const W = 26, H = 22, p = new Pix(W, H);
-    const STONE_ = hard ? HARDSTONE : STONE;
-    const blobs = [[13, 13, 11 + hash(seed, 1), 7.5], [9 + hash(seed, 2) * 2, 8, 6, 5], [17, 9, 5.5, 4.5]];
-    for (const [cx, cy, rx, ry] of blobs)
-      p.ellipse(cx, cy, rx, ry, 0, (x, y) => {
-        const l = 0.62 - (x + 0.5 - 13) / 26 - (y + 0.5 - 10) / 13 + (valueNoise(x / 3, y / 3, seed + 3) - 0.5) * 0.25;
-        return tone(STONE_, l, x, y);
-      });
-    // 면 나눔 선 (각진 느낌)
-    for (let x = 3; x < 23; x++) {
-      const y = Math.round(14 + Math.sin(x * 0.6 + seed) * 1.2);
-      if (p.get(x, y) && p.get(x, y - 1)) p.px(x, y, STONE_[1]);
+    const W = 32, H = 26, B = BOULDER_BASE, p = new Pix(W, H);
+    const S = hard ? HARDSTONE : STONE;
+    const j = (i, k = 1.5) => (hash(seed, i, 21) - 0.5) * 2 * k;
+    // 윤곽: 아래는 거의 평평 (땅에 묻힘)
+    const pts = [[4, B + 0.5], [3 + j(1), 16 + j(2)], [5 + j(3), 10 + j(4)], [9 + j(5), 5.5 + j(6)], [14 + j(7), 3.5 + j(8, 1)],
+      [20 + j(9), 4.5 + j(10, 1)], [25 + j(11), 8 + j(12)], [28 + j(13, 1), 13 + j(14)], [27.5, 19], [26, B + 0.5]];
+    const ridge = (x) => 11.5 + Math.sin(x * 0.45 + seed) * 1.2 + (x - 16) * 0.08;
+    p.poly(pts, 0, (x, y) => {
+      const n = (valueNoise(x / 3, y / 3, seed + 3) - 0.5) * 0.22;
+      if (y < ridge(x)) {
+        // 윗면: 왼쪽 위가 밝음
+        return tone(S, 0.92 - (x - 4) / 40 - (y - 3) / 30 + n, x, y);
+      }
+      // 앞면: 아래로 갈수록 어두움, 오른쪽이 더 어두움
+      return tone(S, 0.5 - (y - ridge(x)) / 18 - (x - 4) / 60 + n, x, y);
+    });
+    // 윗면과 앞면 사이 모서리: 밝은 선
+    for (let x = 4; x < 28; x++) {
+      const y = Math.round(ridge(x));
+      if (p.get(x, y) && p.get(x, y - 1)) p.px(x, y - 1, S[Math.min(S.length - 1, x < 16 ? 5 : 4)]);
     }
-    // 결: 위에서 아래로 꺾이며 내려가는 금 + 옆에 밝은 선
-    let x = 10 + Math.floor(hash(seed, 4) * 6), y = 3;
-    while (y < 20) {
+    // 앞면 세로 틈 두 줄
+    for (const [fx, k] of [[10 + Math.floor(hash(seed, 31) * 4), 32], [20 + Math.floor(hash(seed, 33) * 4), 34]]) {
+      let x = fx;
+      for (let y = Math.round(ridge(fx)) + 1; y < B; y++) {
+        if (p.get(x, y)) p.px(x, y, S[0]);
+        if (hash(seed, y, k) < 0.3) x += hash(seed, y, k + 1) < 0.5 ? -1 : 1;
+      }
+    }
+    // 결: 윗면에서 시작해 앞면까지 내려가는 금 + 옆에 밝은 선
+    let x = 11 + Math.floor(hash(seed, 4) * 8), y = 5;
+    while (y < B - 1) {
       if (p.get(x, y) && p.get(x, y + 1)) {
-        p.px(x, y, STONE_[0]);
-        if (p.get(x + 1, y)) p.px(x + 1, y, STONE_[5]);
+        p.px(x, y, S[0]);
+        if (p.get(x + 1, y)) p.px(x + 1, y, S[Math.min(5, S.length - 1)]);
       }
       y++;
       if (hash(seed, y, 5) < 0.45) x += hash(seed, y, 6) < 0.5 ? -1 : 1;
     }
-    // 단단한 바위: 반짝이는 광맥, 보통 바위: 이끼
+    // 바닥에 닿는 줄: 가장 어둡게 (땅에 박힌 느낌)
+    for (let x = 0; x < W; x++) {
+      if (p.get(x, B)) p.px(x, B, S[0]);
+      if (p.get(x, B - 1) && hash(x, seed, 7) < 0.5) p.px(x, B - 1, S[0]);
+    }
     if (hard)
-      for (let i = 0; i < 6; i++) {
-        const mx = 4 + Math.floor(hash(seed, i, 13) * 18), my = 5 + Math.floor(hash(seed, i, 14) * 12);
+      for (let i = 0; i < 7; i++) {
+        const mx = 6 + Math.floor(hash(seed, i, 13) * 20), my = 6 + Math.floor(hash(seed, i, 14) * 13);
         if (p.get(mx, my)) p.px(mx, my, C("#c6d4e6"));
       }
-    else for (let i = 0; i < 5; i++) {
-      const mx = 5 + Math.floor(hash(seed, i, 11) * 5), my = 15 + Math.floor(hash(seed, i, 12) * 3);
-      if (p.get(mx, my)) p.px(mx, my, i % 2 ? LEAF[3] : LEAF[2]);
-    }
+    else
+      for (let i = 0; i < 6; i++) {
+        // 이끼: 앞면 아래쪽 그늘에
+        const mx = 5 + Math.floor(hash(seed, i, 11) * 8), my = 16 + Math.floor(hash(seed, i, 12) * 4);
+        if (p.get(mx, my)) p.px(mx, my, i % 2 ? LEAF[2] : LEAF[1]);
+      }
     p.outline(OUT);
-    return p.done();
+    groundSkirt(p, seed, 16, B, 15, hard ? HARDSTONE : STONE);
+    return anchor(p.done(), 16, B);
   });
+}
+// 그림 안의 기준점(발밑). render.js가 있으면 o.dx/o.dy 대신 씀.
+function anchor(spr, ax, ay) {
+  spr.ax = ax;
+  spr.ay = ay;
+  return spr;
+}
+// 물건 바닥 둘레: 그림자(오른쪽 아래로 조금 길게).
+function groundSkirt(p, seed, cx, base, rx, S) {
+  const W = p.w, H = p.h;
+  for (let y = base - 2; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (p.get(x, y)) continue;
+      const u = (x + 0.5 - cx - 2) / (rx + 2), v = (y + 0.5 - base - 1) / 3.2;
+      const d = u * u + v * v;
+      if (d <= 1) p.px(x, y, SHADOW_C(d < 0.45 ? 120 : 80));
+    }
 }
 export function rubble(seed = 0) {
   return once("rubble" + seed, () => {
@@ -127,7 +172,7 @@ export function rubble(seed = 0) {
     for (const [x, y, rx, ry] of stones)
       p.ellipse(x + hash(seed, x) * 1.5, y, rx, ry, 0, (xx, yy, u, v) => tone(STONE, 0.6 - u * 0.25 - v * 0.45, xx, yy));
     p.outline(OUT);
-    return p.done();
+    return anchor(p.done(), 13, 20);
   });
 }
 
@@ -455,36 +500,77 @@ export function pottedPlant(v = 0) {
 }
 
 // ---- 지층 바위: 줄무늬 층이 쌓인 큰 바위 ----
-const STRATA = [[C("#6e5440"), C("#86684e"), C("#9c7e60")], [C("#8a7a64"), C("#a2917a"), C("#b8a890")], [C("#5e5a52"), C("#75706a"), C("#8c8780")], [C("#9c6e4e"), C("#b48460"), C("#c89a74")]];
+const STRATA = [[C("#66503e"), C("#7c624c"), C("#92785e")], [C("#8a7a64"), C("#a2917a"), C("#b8a890")], [C("#5e5a52"), C("#75706a"), C("#8c8780")], [C("#86664e"), C("#9a7a5e"), C("#ae8e70")]];
+// 지층 바위: 언덕에 박힌 낮은 바위 턱. 윗면은 돌, 앞면에 지층 줄무늬. 아래로 갈수록 넓어지고 밑에 부스러기.
+// 기준점(o.y)은 그림의 STRATA_BASE 줄.
+export const STRATA_BASE = 27;
 export function strataWall(seed = 0, used = false) {
   return once("strata" + seed + used, () => {
-    const W = 34, H = 30, p = new Pix(W, H);
-    const top = (x) => 6 + Math.round(Math.sin(x * 0.35 + seed) * 2 + hash(x >> 2, seed, 3) * 2);
-    for (let x = 1; x < W - 1; x++)
-      for (let y = top(x); y < H - 2; y++) {
-        const layer = Math.floor((y + Math.sin(x * 0.2 + seed) * 1.5) / 4) % STRATA.length;
-        const ramp = STRATA[layer], ly = (y + Math.sin(x * 0.2 + seed) * 1.5) % 4;
-        let v = 0.7 - (x / W) * 0.5;
-        if (ly < 1) v += 0.3;
-        if (ly > 3) v -= 0.4;
-        p.px(x, y, tone(ramp, Math.max(0, Math.min(1, v)), x, y));
+    const W = 44, H = 32, B = STRATA_BASE, p = new Pix(W, H);
+    const j = (i, k = 1.5) => (hash(seed, i, 51) - 0.5) * 2 * k;
+    // 들쭉날쭉한 각진 윗선 (꺾은선). 양옆은 비스듬히 내려와 아래가 넓음.
+    const ridge = [[2, B - 2], [5, 15 + j(1)], [9, 10 + j(2)], [13, 11 + j(3)], [18, 6 + j(4)], [23, 4 + j(5, 1)], [27, 7 + j(6)], [31, 6 + j(7)], [36, 11 + j(8)], [39, 14 + j(9)], [42, B - 2]];
+    const topAt = (x) => {
+      for (let i = 1; i < ridge.length; i++) {
+        const [x0, y0] = ridge[i - 1], [x1, y1] = ridge[i];
+        if (x <= x1) return Math.round(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0));
       }
-    // 윗면 (풀 조금)
-    for (let x = 1; x < W - 1; x++) {
-      p.px(x, top(x), LEAF[3]);
-      if (hash(x, seed, 5) < 0.5) p.px(x, top(x) - 1, LEAF[4]);
+      return B;
+    };
+    for (let x = 2; x <= 42; x++) {
+      const t = topAt(x);
+      for (let y = t; y <= B; y++) {
+        let c;
+        if (y < t + 3) {
+          // 윗면: 얇은 돌 띠 (왼쪽 위가 밝음)
+          c = tone(STONE, 0.9 - (x - 2) / 70 - (y - t) * 0.14 + (hash(x, y, seed) - 0.5) * 0.18, x, y);
+        } else {
+          // 앞면: 비스듬히 기운 지층 줄무늬
+          const wav = y - (x - 22) * 0.28 + Math.sin(x * 0.3 + seed) * 0.8;
+          const layer = ((Math.floor(wav / 3.5) % STRATA.length) + STRATA.length) % STRATA.length;
+          const ly = ((wav % 3.5) + 3.5) % 3.5;
+          let v = 0.7 - (x - 2) / 70 - (y - t) / 50;
+          if (ly < 0.9) v += 0.22;
+          if (ly > 2.7) v -= 0.3;
+          c = tone(STRATA[layer], Math.max(0, Math.min(1, v)), x, y);
+        }
+        p.px(x, y, c);
+      }
+      // 윗면과 앞면이 만나는 모서리
+      p.px(x, t + 3, STRATA[0][x < 22 ? 1 : 0]);
     }
-    // 화석이 살짝 보이는 자리 (아직 안 깼을 때)
+    // 갈라진 틈 하나 (비스듬히)
+    {
+      let x = 16 + Math.floor(hash(seed, 61) * 10);
+      for (let y = topAt(x) + 4; y < B - 2; y++) {
+        if (hash(seed, y, 63) < 0.45) x += hash(seed, y, 64) < 0.6 ? 1 : -1;
+        if (p.get(x, y)) p.px(x, y, C("#3a2e24"));
+        if (y > 18 && hash(seed, y, 65) < 0.2) break;
+      }
+    }
+    // 이끼 조금 (윗면)
+    for (let i = 0; i < 6; i++) {
+      const mx = 6 + Math.floor(hash(seed, i, 70) * 32), t = topAt(mx);
+      p.px(mx, t + 1, i % 2 ? LEAF[2] : LEAF[1]);
+      if (i % 3 === 0) p.px(mx + 1, t + 1, LEAF[2]);
+    }
+    // 바닥 줄 어둡게 (땅에 박힘)
+    for (let x = 0; x < W; x++) {
+      if (p.get(x, B)) p.px(x, B, C("#3a2e24"));
+      if (p.get(x, B - 1) && hash(x, seed, 66) < 0.5) p.px(x, B - 1, C("#4a3a2c"));
+    }
     if (!used) {
-      p.px(12, 16, C("#e4d6b6"));
-      p.px(13, 16, C("#e4d6b6"));
-      p.px(13, 17, C("#cdb994"));
-      p.px(22, 21, C("#e4d6b6"));
+      // 화석이 살짝 보이는 자리
+      const fx = 13 + Math.floor(hash(seed, 67) * 12), fy = 16 + Math.floor(hash(seed, 68) * 4);
+      p.px(fx, fy, C("#e4d6b6")); p.px(fx + 1, fy, C("#e4d6b6")); p.px(fx + 2, fy + 1, C("#cdb994")); p.px(fx + 1, fy + 1, C("#b8a27c"));
+      p.px(fx + 9, fy + 4, C("#e4d6b6"));
     } else {
-      for (let i = 0; i < 6; i++) p.px(10 + i * 3, 17 + (i % 2) * 3, C("#3a2e24"));
+      // 오늘 깬 자리: 움푹 파인 구멍
+      p.ellipse(22, 18, 5, 3, 0, (x, y, u, v) => (v < -0.2 ? C("#2b2018") : C("#3e3024")));
     }
     p.outline(OUT);
-    return p.done();
+    groundSkirt(p, seed + 7, 22, B, 19, STONE);
+    return anchor(p.done(), 22, B);
   });
 }
 
